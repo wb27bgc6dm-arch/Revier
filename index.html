@@ -1,435 +1,599 @@
- 
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>REVIER</title>
+<title>REVIER – Falkenforst</title>
+
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#18251d;color:#eee;font:15px system-ui}
-header,section{padding:10px}
-#view{height:60dvh;position:relative;touch-action:none}
-canvas{display:block;width:100%;height:100%}
-#view:after{content:'+';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:white;pointer-events:none}
-nav{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px}
-button{background:#405b43;color:white;border:1px solid #71846c;border-radius:10px;padding:12px;touch-action:none}
-small{color:#bdc8b7}
+* {
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #18251d;
+  color: white;
+  font-family: system-ui, sans-serif;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#hud {
+  position: fixed;
+  top: 45px;
+  left: 18px;
+  background: #101b14bb;
+  padding: 12px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+#compass {
+  position: fixed;
+  top: 45px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: bold;
+  text-shadow: 0 2px 4px black;
+}
+#joystick {
+  position: fixed;
+  bottom: 45px;
+  left: 25px;
+  width: 125px;
+  height: 125px;
+  border: 2px solid #ffffff66;
+  border-radius: 50%;
+  background: #00000033;
+}
+#stick {
+  position: absolute;
+  left: 37px;
+  top: 37px;
+  width: 47px;
+  height: 47px;
+  border-radius: 50%;
+  background: #ffffff77;
+  border: 2px solid #ffffff99;
+  pointer-events: none;
+}
+#controls {
+  position: fixed;
+  right: 20px;
+  bottom: 40px;
+  display: grid;
+  grid-template-columns: repeat(2, 65px);
+  gap: 12px;
+}
+button {
+  height: 65px;
+  border-radius: 50%;
+  border: 1px solid #ffffff77;
+  background: #14251dcc;
+  color: white;
+  font-size: 11px;
+}
+button.active {
+  background: #738c53;
+}
+#crosshair {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  background: white;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#stamina {
+  width: 110px;
+  height: 5px;
+  background: #ffffff33;
+  margin-top: 8px;
+  border-radius: 5px;
+}
+#energy {
+  height: 100%;
+  background: #9ac76b;
+  border-radius: 5px;
+}
+#message {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  pointer-events: none;
+}
+#map {
+  position: fixed;
+  inset: 15%;
+  background: #182d20;
+  border: 2px solid #9aab87;
+  border-radius: 12px;
+  display: none;
+  padding: 15px;
+}
+#map canvas {
+  position: absolute;
+  inset: 45px 5% 5%;
+  width: 90%;
+  height: 75%;
+}
 </style>
 </head>
+
 <body>
-<header>
-<b>REVIER · Falkenforst</b><br>
-<small id="clock"></small>
-</header>
-<div id="view"></div>
-<nav>
-<button data-m="l">↶</button>
-<button data-m="f">↑</button>
-<button data-m="b">↓</button>
-<button data-m="r">↷</button>
-<button id="glass">Fernglas</button>
-<button id="obs">Beobachten</button>
-</nav>
-<section id="story"></section>
-<section id="book"></section>
-<section id="status"></section>
 
-<script type="module">
-import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+<canvas id="game"></canvas>
 
-const key='revier-save-1';
-let s;
-try{s=JSON.parse(localStorage.getItem(key))}catch{}
-if(!s)s={x:0,z:0,a:0,seen:{},start:Date.now()};
+<div id="hud">
+  <b>REVIER</b><br>
+  <small>Falkenforst · V0.2</small><br>
+  <small id="clock"></small>
+  <div id="stamina">
+    <div id="energy"></div>
+  </div>
+</div>
 
-function save(){
-try{localStorage.setItem(key,JSON.stringify(s))}catch{}
+<div id="compass">N</div>
+<div id="crosshair"></div>
+
+<div id="joystick">
+  <div id="stick"></div>
+</div>
+
+<div id="controls">
+  <button id="binocular">Fernglas</button>
+  <button id="mapButton">Karte</button>
+  <button id="crouch">Ducken</button>
+  <button id="sprint">Sprint</button>
+  <button id="observe">Beobachten</button>
+  <button id="zoom">Zoom +</button>
+</div>
+
+<div id="message"></div>
+
+<div id="map">
+  Revierkarte
+  <button id="closeMap" style="float:right;height:32px;width:32px">X</button>
+  <canvas id="mapCanvas"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let W, H;
+
+function resize() {
+  W = innerWidth;
+  H = innerHeight;
+  canvas.width = W;
+  canvas.height = H;
 }
-
-let seed=1234;
-function r(){
-seed=seed*16807%2147483647;
-return seed/2147483647
-}
-
-const trees=Array.from({length:850},()=>({
-x:r()*500-250,
-z:r()*500-250,
-h:8+r()*12
-}));
-
-const animals=Array.from({length:40},(_,i)=>({
-id:i+1,
-x:i===0?2:r()*400-200,
-z:i===0?24:r()*400-200,
-k:i%3,
-birth:s.start-(i%5===0?100:800+i*15)*86400000
-}));
-
-function label(a){
-return ((Date.now()-a.birth)/86400000<365?
-['Kitz','Frischling','Kalb']:
-['Rehwild','Schwarzwild','Rotwild'])[a.k]+' #'+a.id
-}
-
-const view=document.querySelector('#view');
-const scene=new T.Scene();
-const camera=new T.PerspectiveCamera(65,1,.1,180);
-const renderer=new T.WebGLRenderer({antialias:true});
-
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-view.append(renderer.domElement);
-renderer.outputColorSpace=T.SRGBColorSpace;
-scene.fog=new T.FogExp2(0x9ca99e,.014);
-
-const ambient=new T.HemisphereLight(0xc9d9ed,0x51402c,1.5);
-scene.add(ambient);
-
-const sun=new T.DirectionalLight(0xffdfad,2);
-sun.position.set(-40,65,30);
-scene.add(sun);
-
-function texture(kind){
-const c=document.createElement('canvas');
-c.width=c.height=256;
-const g=c.getContext('2d');
-
-const colors={
-soil:['#50432e','#796348','#393a25','#a28a59'],
-bark:['#514436','#30291f','#81705b','#65533e'],
-leaf:['#334b25','#52652e','#71803a','#25391e'],
-rock:['#77776c','#51584d','#929087','#626b53']
-}[kind];
-
-g.fillStyle=colors[0];
-g.fillRect(0,0,256,256);
-
-for(let i=0;i<14000;i++){
-g.fillStyle=colors[Math.floor(r()*colors.length)];
-g.globalAlpha=.25+r()*.65;
-let x=r()*256,y=r()*256;
-
-if(kind==='bark'){
-g.fillRect(x,y,1+r()*4,5+r()*40);
-}else{
-g.beginPath();
-g.ellipse(x,y,1+r()*4,1+r()*2,r()*6,0,7);
-g.fill()
-}
-}
-
-let t=new T.CanvasTexture(c);
-t.colorSpace=T.SRGBColorSpace;
-t.wrapS=t.wrapT=T.RepeatWrapping;
-t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
-return t
-}
-
-const soil=texture('soil');
-const bark=texture('bark');
-const leaf=texture('leaf');
-const rock=texture('rock');
-
-soil.repeat.set(90,90);
-
-const mat=(map,color=0xffffff)=>
-new T.MeshStandardMaterial({map,color,roughness:1});
-
-const bm=mat(bark);
-const lm=mat(leaf);
-const rm=mat(rock);
-
-function height(x,z){
-return Math.sin(x*.035)*1.6+
-Math.sin(z*.045)*1.1+
-Math.sin((x+z)*.08)*.35
-}
-
-const ground=new T.PlaneGeometry(520,520,130,130);
-ground.rotateX(-Math.PI/2);
-
-let p=ground.attributes.position;
-
-for(let i=0;i<p.count;i++){
-p.setY(i,height(p.getX(i),p.getZ(i)))
-}
-
-ground.computeVertexNormals();
-scene.add(new T.Mesh(ground,mat(soil)));
-
-const dummy=new T.Object3D();
-
-function batch(geo,material,items){
-const mesh=new T.InstancedMesh(geo,material,items.length);
-
-items.forEach((v,i)=>{
-dummy.position.set(...v.p);
-dummy.scale.set(...v.s);
-dummy.rotation.set(...(v.r||[0,0,0]));
-dummy.updateMatrix();
-mesh.setMatrixAt(i,dummy.matrix);
-if(v.c)mesh.setColorAt(i,new T.Color(v.c))
-});
-
-scene.add(mesh);
-return mesh
-}
-
-let trunks=[],crowns=[],branches=[];
-let bushes=[],stones=[],grass=[];
-
-for(const t of trees){
-let y=height(t.x,t.z);
-let h=t.h,w=.25+h*.025;
-
-trunks.push({
-p:[t.x,y+h*.48,t.z],
-s:[w,h,w]
-});
-
-if(r()<.65){
-for(let j=0;j<7;j++){
-let q=j/7;
-crowns.push({
-p:[t.x,y+h*(.37+q*.55),t.z],
-s:[h*.22*(1-q*.8),h*.29,h*.22*(1-q*.8)],
-r:[0,r()*6,0],
-c:r()<.5?0x9ba888:0x71865f
-})
-}
-}else{
-for(let j=0;j<9;j++){
-let a=r()*6.28,d=r()*h*.18;
-branches.push({
-p:[t.x+Math.cos(a)*d,y+h*(.65+r()*.3),t.z+Math.sin(a)*d],
-s:[h*.19,h*.13,h*.18],
-r:[0,a,0],
-c:r()<.5?0xabb17b:0x82985e
-})
-}
-}
-}
-
-for(let i=0;i<1800;i++){
-let x=r()*240-120;
-let z=r()*240-120;
-let y=height(x,z);
-
-if(i<400){
-for(let j=0;j<3;j++){
-bushes.push({
-p:[x+r()-.5,y+.35+r()*.4,z+r()-.5],
-s:[.4+r()*.7,.4+r()*.6,.4+r()*.7],
-r:[0,r()*6,0]
-})
-}
-}else if(i<650){
-let k=.15+r()*.6;
-stones.push({
-p:[x,y+k*.2,z],
-s:[k,k*.6,k*.8],
-r:[r(),r()*6,r()]
-})
-}else{
-grass.push({
-p:[x,y+.2,z],
-s:[.4,.4+r()*.5,.4],
-r:[0,r()*6,0]
-})
-}
-}
-
-batch(new T.CylinderGeometry(.55,1,1,7),bm,trunks);
-batch(new T.ConeGeometry(1,1,9),lm,crowns);
-batch(new T.IcosahedronGeometry(1,1),lm,branches);
-batch(new T.IcosahedronGeometry(1,1),lm,bushes);
-batch(new T.DodecahedronGeometry(1),rm,stones);
-
-const gg=new T.BufferGeometry();
-
-gg.setAttribute('position',new T.Float32BufferAttribute([
--.3,0,0,.1,0,0,-.2,1,0,
-0,0,-.3,0,0,.1,0,1,-.2,
--.1,0,-.1,.2,0,.2,.4,.8,.2
-],3));
-
-gg.computeVertexNormals();
-
-batch(gg,new T.MeshStandardMaterial({
-color:0x687a36,
-side:T.DoubleSide
-}),grass);
-
-const animalMat=new T.MeshStandardMaterial({
-color:0x98734c
-});
-
-for(const a of animals){
-let group=new T.Group();
-
-function part(x,y,z,sx,sy,sz){
-let m=new T.Mesh(
-new T.SphereGeometry(1,8,6),animalMat
-);
-m.position.set(x,y,z);
-m.scale.set(sx,sy,sz);
-group.add(m)
-}
-
-part(0,.7,0,.65,.32,.25);
-part(.48,1,0,.22,.35,.17);
-part(.65,1.23,0,.25,.16,.15);
-
-for(let x of [-.4,.4]){
-for(let z of [-.16,.16]){
-part(x,.32,z,.07,.35,.07)
-}
-}
-
-group.position.set(a.x,height(a.x,a.z),a.z);
-
-if((Date.now()-a.birth)/86400000<365){
-group.scale.setScalar(.7)
-}
-
-scene.add(group)
-}
-
-let held='',zoom=false,last=performance.now();
-
-function ui(){
-document.querySelector('#clock').textContent=
-new Date().toLocaleString('de-DE')+' · Version 0.2';
-
-let n=Object.keys(s.seen).length;
-
-document.querySelector('#story').textContent=
-n>=5?
-'Kapitel 2: Der erste Revierbericht ist fertig.':
-'Kapitel 1: Das Erbe. Dokumentiere fünf Tiere für Förster Brenner ('+n+'/5).';
-
-document.querySelector('#book').textContent=
-'Wildbuch: '+(Object.values(s.seen).join(' · ')||'Noch keine Sichtungen');
-
-let h=new Date().getHours();
-let night=h<7||h>=18;
-
-scene.background=new T.Color(night?0x344354:0xa7bbc5);
-scene.fog.color.copy(scene.background);
-ambient.intensity=night?.65:1.5;
-sun.intensity=night?.25:2
-}
-
-function draw(t){
-let dt=Math.min(.05,(t-last)/1000);
-last=t;
-
-if(held==='l')s.a-=dt*1.4;
-if(held==='r')s.a+=dt*1.4;
-
-if(held==='f'||held==='b'){
-let v=dt*3*(held==='f'?1:-1);
-
-s.x=T.MathUtils.clamp(
-s.x+Math.sin(s.a)*v,-240,240
-);
-
-s.z=T.MathUtils.clamp(
-s.z+Math.cos(s.a)*v,-240,240
-)
-}
-
-camera.position.set(
-s.x,height(s.x,s.z)+1.65,s.z
-);
-
-camera.lookAt(
-s.x+Math.sin(s.a),
-camera.position.y,
-s.z+Math.cos(s.a)
-);
-
-camera.fov=zoom?28:65;
-camera.updateProjectionMatrix();
-
-renderer.render(scene,camera);
-requestAnimationFrame(draw)
-}
-
-function resize(){
-renderer.setSize(view.clientWidth,view.clientHeight);
-camera.aspect=view.clientWidth/view.clientHeight;
-camera.updateProjectionMatrix()
-}
-
-window.addEventListener('resize',resize);
+addEventListener("resize", resize);
 resize();
 
-document.querySelectorAll('[data-m]').forEach(b=>{
-b.onpointerdown=e=>{
-held=b.dataset.m;
-b.setPointerCapture(e.pointerId)
+let player = {
+  x: 0,
+  z: 0,
+  angle: 0,
+  pitch: 0,
+  stamina: 100
 };
 
-b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{
-held='';
-save()
+let moveX = 0;
+let moveY = 0;
+let sprint = false;
+let crouch = false;
+let binocular = false;
+let zoom = 2;
+let mapOpen = false;
+let trees = [];
+let animals = [];
+
+let seed = 1938;
+function random() {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647;
 }
+
+for(let i = 0; i < 1600; i++) {
+  trees.push({
+    x: (random() - 0.5) * 1600,
+    z: (random() - 0.5) * 1600,
+    h: 8 + random() * 18,
+    type: random() > 0.5
+  });
+}
+
+for(let i = 0; i < 35; i++) {
+  animals.push({
+    x: (random() - 0.5) * 700,
+    z: (random() - 0.5) * 700,
+    type: ["Reh","Wildschwein","Fuchs"][i % 3],
+    young: random() < 0.3,
+    direction: random() * Math.PI * 2
+  });
+}
+
+const joystick = document.getElementById("joystick");
+const stick = document.getElementById("stick");
+let joyId = null;
+
+function joystickMove(e) {
+  const r = joystick.getBoundingClientRect();
+  let x = e.clientX - r.left - r.width / 2;
+  let y = e.clientY - r.top - r.height / 2;
+  const distance = Math.hypot(x,y);
+  const max = 38;
+
+  if(distance > max) {
+    x *= max / distance;
+    y *= max / distance;
+  }
+
+  moveX = x / max;
+  moveY = -y / max;
+  stick.style.transform = `translate(${x}px,${y}px)`;
+}
+
+joystick.addEventListener("pointerdown", e => {
+  joyId = e.pointerId;
+  joystick.setPointerCapture(e.pointerId);
+  joystickMove(e);
 });
 
-let drag;
+joystick.addEventListener("pointermove", e => {
+  if(e.pointerId === joyId) joystickMove(e);
+});
 
-view.onpointerdown=e=>{
-drag=e.clientX;
-view.setPointerCapture(e.pointerId)
-};
-
-view.onpointermove=e=>{
-if(drag!=null){
-s.a-=(e.clientX-drag)*.009;
-drag=e.clientX
+function resetJoystick(e) {
+  if(e.pointerId !== joyId) return;
+  joyId = null;
+  moveX = 0;
+  moveY = 0;
+  stick.style.transform = "translate(0,0)";
 }
-};
 
-view.onpointerup=view.onpointercancel=()=>{
-drag=null;
-save()
-};
+joystick.addEventListener("pointerup", resetJoystick);
+joystick.addEventListener("pointercancel", resetJoystick);
 
-document.querySelector('#glass').onclick=()=>{
-zoom=!zoom
-};
+let cameraId = null;
+let lastX = 0;
+let lastY = 0;
 
-document.querySelector('#obs').onclick=()=>{
-let a=animals.map(o=>{
-let x=o.x-s.x,z=o.z-s.z;
-return{
-o,
-d:x*Math.sin(s.a)+z*Math.cos(s.a),
-side:x*Math.cos(s.a)-z*Math.sin(s.a)
+canvas.addEventListener("pointerdown", e => {
+  if(cameraId !== null) return;
+  cameraId = e.pointerId;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener("pointermove", e => {
+  if(e.pointerId !== cameraId) return;
+
+  const sensitivity = binocular ? 0.002 : 0.005;
+
+  player.angle += (e.clientX-lastX)*sensitivity;
+  player.pitch += (e.clientY-lastY)*0.6;
+  player.pitch = Math.max(-H/3,Math.min(H/3,player.pitch));
+
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+function resetCamera(e) {
+  if(e.pointerId === cameraId) cameraId = null;
 }
-}).filter(v=>
-v.d>1&&v.d<100&&
-Math.abs(v.side/v.d)<(zoom?.12:.28)
-).sort((a,b)=>a.d-b.d)[0];
 
-if(a){
-s.seen[a.o.id]=label(a.o);
-save();
-ui()
-}else{
-alert('Kein Wild im Sichtbereich')
+canvas.addEventListener("pointerup", resetCamera);
+canvas.addEventListener("pointercancel", resetCamera);
+
+function toggle(id, value) {
+  document.getElementById(id).classList.toggle("active",value);
 }
+
+document.getElementById("sprint").onclick = () => {
+  sprint = !sprint;
+  if(sprint) crouch = false;
+  toggle("sprint",sprint);
+  toggle("crouch",crouch);
 };
 
-ui();
-setInterval(ui,1000);
-requestAnimationFrame(draw);
+document.getElementById("crouch").onclick = () => {
+  crouch = !crouch;
+  if(crouch) sprint = false;
+  toggle("crouch",crouch);
+  toggle("sprint",sprint);
+};
+
+document.getElementById("binocular").onclick = () => {
+  binocular = !binocular;
+  toggle("binocular",binocular);
+};
+
+document.getElementById("zoom").onclick = () => {
+  binocular = true;
+  zoom = zoom >= 6 ? 2 : zoom + 2;
+  toggle("binocular",true);
+  showMessage(zoom + "x Vergrößerung");
+};
+
+function showMessage(text) {
+  document.getElementById("message").textContent = text;
+}
+
+document.getElementById("mapButton").onclick = () => {
+  mapOpen = true;
+  document.getElementById("map").style.display = "block";
+};
+
+document.getElementById("closeMap").onclick = () => {
+  mapOpen = false;
+  document.getElementById("map").style.display = "none";
+};
+
+function project(x,z) {
+  let dx = x-player.x;
+  let dz = z-player.z;
+
+  let depth = dx*Math.sin(player.angle)
+            + dz*Math.cos(player.angle);
+
+  let side = dx*Math.cos(player.angle)
+           - dz*Math.sin(player.angle);
+
+  if(depth < 1 || depth > 350) return null;
+
+  let focal = W*0.65*(binocular ? zoom : 1);
+  let scale = focal/depth;
+
+  return {
+    x: W/2 + side*scale,
+    y: H*0.48 + player.pitch
+       + (crouch ? 0.9 : 1.7)*scale,
+    scale,
+    depth
+  };
+}
+
+document.getElementById("observe").onclick = () => {
+  let nearest = null;
+
+  for(const a of animals) {
+    let p = project(a.x,a.z);
+    if(p && Math.abs(p.x-W/2)<W*0.15) {
+      if(!nearest || p.depth<nearest.distance) {
+        nearest = {
+          animal:a,
+          distance:p.depth
+        };
+      }
+    }
+  }
+
+  if(nearest) {
+    showMessage(
+      nearest.animal.type +
+      (nearest.animal.young ? " · Jungtier" : " · Adult") +
+      " · " + Math.round(nearest.distance) + " m"
+    );
+  } else {
+    showMessage("Kein Wild im Sichtfeld");
+  }
+};
+
+function drawTree(t,p,light) {
+  let h = t.h*p.scale;
+  let width = h*0.38;
+
+  ctx.fillStyle = light > 0.4 ? "#514234" : "#1d211c";
+  ctx.fillRect(p.x-width*0.07,p.y-h,width*0.14,h);
+
+  ctx.fillStyle = light > 0.4
+    ? (t.type ? "#29482b" : "#3e5b32")
+    : "#10251c";
+
+  for(let i=0;i<4;i++) {
+    let y = p.y-h+i*h*0.17;
+    let w = width*(0.5+i*0.22);
+
+    ctx.beginPath();
+    ctx.moveTo(p.x,y);
+    ctx.lineTo(p.x-w/2,y+h*0.4);
+    ctx.lineTo(p.x+w/2,y+h*0.4);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawAnimal(a,p) {
+  let size = p.scale*(a.young ? 0.6 : 1);
+  let length = a.type === "Fuchs" ? 0.8 : 1.5;
+  let height = a.type === "Reh" ? 1 : 0.65;
+
+  ctx.fillStyle = a.type === "Wildschwein"
+    ? "#40362e"
+    : a.type === "Fuchs"
+    ? "#a35b32"
+    : "#886344";
+
+  ctx.beginPath();
+  ctx.ellipse(
+    p.x,p.y-height*size,
+    length*size*0.5,
+    size*0.28,0,0,Math.PI*2
+  );
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(
+    p.x+length*size*0.5,
+    p.y-height*size-size*0.18,
+    size*0.2,0,Math.PI*2
+  );
+  ctx.fill();
+
+  ctx.fillRect(p.x-size*0.35,p.y-height*size,size*0.09,height*size);
+  ctx.fillRect(p.x+size*0.35,p.y-height*size,size*0.09,height*size);
+}
+
+function drawMap() {
+  const m = document.getElementById("mapCanvas");
+  const c = m.getContext("2d");
+  m.width = 300;
+  m.height = 200;
+
+  c.fillStyle = "#29462e";
+  c.fillRect(0,0,300,200);
+
+  c.fillStyle = "#152d1b";
+  for(const t of trees) {
+    c.fillRect(
+      150+t.x/6,
+      100-t.z/8,2,2
+    );
+  }
+
+  c.fillStyle = "white";
+  c.beginPath();
+  c.arc(150+player.x/6,100-player.z/8,4,0,Math.PI*2);
+  c.fill();
+}
+
+let previous = performance.now();
+
+function frame(now) {
+  let dt = Math.min((now-previous)/1000,0.05);
+  previous = now;
+
+  let moving = Math.hypot(moveX,moveY)>0.05;
+  let speed = crouch ? 0.8 : sprint ? 5 : 2;
+
+  if(sprint && moving) {
+    player.stamina -= dt*12;
+    if(player.stamina<=0) {
+      player.stamina=0;
+      sprint=false;
+      toggle("sprint",false);
+    }
+  } else {
+    player.stamina=Math.min(100,player.stamina+dt*6);
+  }
+
+  if(!mapOpen) {
+    player.x += (
+      Math.sin(player.angle)*moveY +
+      Math.cos(player.angle)*moveX
+    )*speed*dt;
+
+    player.z += (
+      Math.cos(player.angle)*moveY -
+      Math.sin(player.angle)*moveX
+    )*speed*dt;
+  }
+
+  player.x=Math.max(-750,Math.min(750,player.x));
+  player.z=Math.max(-750,Math.min(750,player.z));
+
+  const date = new Date();
+  const hour = date.getHours()+date.getMinutes()/60;
+  const light = Math.max(
+    0.12,
+    Math.sin((hour-6)/12*Math.PI)
+  );
+
+  document.getElementById("clock").textContent =
+    date.toLocaleTimeString("de-DE",{
+      hour:"2-digit",minute:"2-digit"
+    });
+
+  document.getElementById("energy").style.width =
+    player.stamina+"%";
+
+  const directions = ["N","NO","O","SO","S","SW","W","NW"];
+  let heading = ((player.angle*180/Math.PI)%360+360)%360;
+
+  document.getElementById("compass").textContent =
+    directions[Math.round(heading/45)%8] +
+    " · "+Math.round(heading)+"°";
+
+  const horizon = H*0.48+player.pitch;
+
+  let sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,`rgb(${Math.round(120*light)},${Math.round(170*light)},${Math.round(200*light)})`);
+  sky.addColorStop(1,`rgb(${Math.round(190*light)},${Math.round(200*light)},${Math.round(170*light)})`);
+
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,W,H);
+
+  ctx.fillStyle=`rgb(${Math.round(80*light)},${Math.round(100*light)},${Math.round(48*light)})`;
+  ctx.fillRect(0,horizon,W,H-horizon);
+
+  let objects=[];
+
+  for(const t of trees) {
+    let p=project(t.x,t.z);
+    if(p && p.x>-W && p.x<W*2)
+      objects.push({object:t,p,type:"tree"});
+  }
+
+  for(const a of animals) {
+    let distance=Math.hypot(a.x-player.x,a.z-player.z);
+
+    if(moving && distance<(sprint?80:crouch?12:35)) {
+      a.direction=Math.atan2(a.x-player.x,a.z-player.z);
+      a.x+=Math.sin(a.direction)*5*dt;
+      a.z+=Math.cos(a.direction)*5*dt;
+    } else {
+      a.x+=Math.sin(a.direction)*0.15*dt;
+      a.z+=Math.cos(a.direction)*0.15*dt;
+    }
+
+    a.x=Math.max(-780,Math.min(780,a.x));
+    a.z=Math.max(-780,Math.min(780,a.z));
+
+    let p=project(a.x,a.z);
+    if(p) objects.push({object:a,p,type:"animal"});
+  }
+
+  objects.sort((a,b)=>b.p.depth-a.p.depth);
+
+  for(const o of objects) {
+    if(o.type==="tree") drawTree(o.object,o.p,light);
+    else drawAnimal(o.object,o.p);
+  }
+
+  if(binocular) {
+    ctx.fillStyle="#000000ee";
+    ctx.beginPath();
+    ctx.rect(0,0,W,H);
+    ctx.arc(W/2,H/2,Math.min(W,H)*0.44,0,Math.PI*2);
+    ctx.fill("evenodd");
+  }
+
+  if(mapOpen) drawMap();
+
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
 
 
 
