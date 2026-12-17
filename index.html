@@ -2,599 +2,740 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>REVIER – Falkenforst</title>
 
 <style>
 * {
-  box-sizing: border-box;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
+  box-sizing:border-box;
+  touch-action:none;
 }
 body {
-  margin: 0;
-  overflow: hidden;
-  background: #18251d;
-  color: white;
-  font-family: system-ui, sans-serif;
+  margin:0;
+  background:#26352b;
+  color:white;
+  font:14px system-ui;
+  overflow:hidden;
 }
 canvas {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  display:block;
 }
 #hud {
-  position: fixed;
-  top: 45px;
-  left: 18px;
-  background: #101b14bb;
-  padding: 12px;
-  border-radius: 12px;
-  pointer-events: none;
+  position:fixed;
+  top:max(15px,env(safe-area-inset-top));
+  left:20px;
+  background:#18251dcc;
+  padding:12px;
+  border-radius:12px;
+  pointer-events:none;
 }
-#compass {
-  position: fixed;
-  top: 45px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-weight: bold;
-  text-shadow: 0 2px 4px black;
-}
-#joystick {
-  position: fixed;
-  bottom: 45px;
-  left: 25px;
-  width: 125px;
-  height: 125px;
-  border: 2px solid #ffffff66;
-  border-radius: 50%;
-  background: #00000033;
+#joy {
+  position:fixed;
+  bottom:30px;
+  left:35px;
+  width:120px;
+  height:120px;
+  border:2px solid #fff8;
+  border-radius:50%;
+  background:#0004;
 }
 #stick {
-  position: absolute;
-  left: 37px;
-  top: 37px;
-  width: 47px;
-  height: 47px;
-  border-radius: 50%;
-  background: #ffffff77;
-  border: 2px solid #ffffff99;
-  pointer-events: none;
+  position:absolute;
+  left:37px;
+  top:37px;
+  width:42px;
+  height:42px;
+  background:#fffa;
+  border-radius:50%;
+  pointer-events:none;
 }
-#controls {
-  position: fixed;
-  right: 20px;
-  bottom: 40px;
-  display: grid;
-  grid-template-columns: repeat(2, 65px);
-  gap: 12px;
+#buttons {
+  position:fixed;
+  right:35px;
+  bottom:30px;
+  display:grid;
+  grid-template-columns:repeat(2,70px);
+  gap:10px;
 }
 button {
-  height: 65px;
-  border-radius: 50%;
-  border: 1px solid #ffffff77;
-  background: #14251dcc;
-  color: white;
-  font-size: 11px;
+  height:55px;
+  border-radius:24px;
+  border:1px solid #fff8;
+  background:#18251dcc;
+  color:white;
 }
-button.active {
-  background: #738c53;
+button.on {
+  background:#66884c;
 }
-#crosshair {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  background: white;
-  border-radius: 50%;
-  pointer-events: none;
+#dot {
+  position:fixed;
+  top:50%;
+  left:50%;
+  width:4px;
+  height:4px;
+  background:white;
+  border-radius:50%;
+  pointer-events:none;
 }
-#stamina {
-  width: 110px;
-  height: 5px;
-  background: #ffffff33;
-  margin-top: 8px;
-  border-radius: 5px;
-}
-#energy {
-  height: 100%;
-  background: #9ac76b;
-  border-radius: 5px;
-}
-#message {
-  position: fixed;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  pointer-events: none;
-}
-#map {
-  position: fixed;
-  inset: 15%;
-  background: #182d20;
-  border: 2px solid #9aab87;
-  border-radius: 12px;
-  display: none;
-  padding: 15px;
-}
-#map canvas {
-  position: absolute;
-  inset: 45px 5% 5%;
-  width: 90%;
-  height: 75%;
+#status {
+  position:fixed;
+  top:12px;
+  right:15px;
+  max-width:45%;
+  text-align:right;
+  pointer-events:none;
 }
 </style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 
 <body>
 
-<canvas id="game"></canvas>
-
 <div id="hud">
-  <b>REVIER</b><br>
-  <small>Falkenforst · V0.2</small><br>
-  <small id="clock"></small>
-  <div id="stamina">
-    <div id="energy"></div>
-  </div>
+  <b>REVIER · Falkenforst</b>
+  <div id="info">Lade 3D-Wald …</div>
 </div>
 
-<div id="compass">N</div>
-<div id="crosshair"></div>
+<div id="status"></div>
+<div id="dot"></div>
 
-<div id="joystick">
+<div id="joy">
   <div id="stick"></div>
 </div>
 
-<div id="controls">
-  <button id="binocular">Fernglas</button>
-  <button id="mapButton">Karte</button>
-  <button id="crouch">Ducken</button>
-  <button id="sprint">Sprint</button>
-  <button id="observe">Beobachten</button>
-  <button id="zoom">Zoom +</button>
+<div id="buttons">
+  <button id="run">Sprint</button>
+  <button id="low">Ducken</button>
+  <button id="glass">Fernglas</button>
+  <button id="watch">Beobachten</button>
 </div>
 
-<div id="message"></div>
+<script type="module">
 
-<div id="map">
-  Revierkarte
-  <button id="closeMap" style="float:right;height:32px;width:32px">X</button>
-  <canvas id="mapCanvas"></canvas>
-</div>
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-<script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
 
-let W, H;
+const scene = new T.Scene();
+scene.background = new T.Color(0xa6b6b0);
+scene.fog = new T.FogExp2(0xa6b6b0,.018);
 
-function resize() {
-  W = innerWidth;
-  H = innerHeight;
-  canvas.width = W;
-  canvas.height = H;
+const camera = new T.PerspectiveCamera(
+  70,
+  innerWidth/innerHeight,
+  .1,
+  220
+);
+
+const renderer = new T.WebGLRenderer({
+  antialias:true
+});
+
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+
+document.body.prepend(renderer.domElement);
+
+scene.add(
+  new T.HemisphereLight(
+    0xdce9ff,
+    0x53523b,
+    2
+  )
+);
+
+const sun = new T.DirectionalLight(
+  0xffe4ba,
+  2.4
+);
+
+sun.position.set(-30,60,25);
+scene.add(sun);
+
+// Landschaft
+
+let seed = 12345;
+
+const rnd = () =>
+  ((seed=seed*16807%2147483647)/2147483647);
+
+const height = (x,z) =>
+  Math.sin(x*.035)*1.6+
+  Math.cos(z*.045)*1.3+
+  Math.sin((x+z)*.08)*.35;
+
+const loader = new T.TextureLoader();
+
+const grass = loader.load(
+  'https://threejs.org/examples/textures/terrain/grasslight-big.jpg',
+  ()=>{},
+  undefined,
+  ()=>{
+    $('status').textContent =
+      'Bodentextur nicht geladen';
+  }
+);
+
+grass.colorSpace = T.SRGBColorSpace;
+grass.wrapS = T.RepeatWrapping;
+grass.wrapT = T.RepeatWrapping;
+grass.repeat.set(65,65);
+
+const ground = new T.PlaneGeometry(
+  360,360,120,120
+);
+
+ground.rotateX(-Math.PI/2);
+
+const p = ground.attributes.position;
+
+for(let i=0;i<p.count;i++){
+  p.setY(i,height(p.getX(i),p.getZ(i)));
 }
-addEventListener("resize", resize);
-resize();
 
-let player = {
-  x: 0,
-  z: 0,
-  angle: 0,
-  pitch: 0,
-  stamina: 100
-};
+ground.computeVertexNormals();
 
-let moveX = 0;
-let moveY = 0;
-let sprint = false;
-let crouch = false;
-let binocular = false;
-let zoom = 2;
-let mapOpen = false;
-let trees = [];
-let animals = [];
+scene.add(
+  new T.Mesh(
+    ground,
+    new T.MeshStandardMaterial({
+      map:grass,
+      color:0x9ba578,
+      roughness:1
+    })
+  )
+);
 
-let seed = 1938;
-function random() {
-  seed = (seed * 16807) % 2147483647;
-  return seed / 2147483647;
-}
+// Baumtexturen
 
-for(let i = 0; i < 1600; i++) {
-  trees.push({
-    x: (random() - 0.5) * 1600,
-    z: (random() - 0.5) * 1600,
-    h: 8 + random() * 18,
-    type: random() > 0.5
-  });
-}
+function texture(bark){
 
-for(let i = 0; i < 35; i++) {
-  animals.push({
-    x: (random() - 0.5) * 700,
-    z: (random() - 0.5) * 700,
-    type: ["Reh","Wildschwein","Fuchs"][i % 3],
-    young: random() < 0.3,
-    direction: random() * Math.PI * 2
-  });
-}
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
 
-const joystick = document.getElementById("joystick");
-const stick = document.getElementById("stick");
-let joyId = null;
+  const g = c.getContext('2d');
 
-function joystickMove(e) {
-  const r = joystick.getBoundingClientRect();
-  let x = e.clientX - r.left - r.width / 2;
-  let y = e.clientY - r.top - r.height / 2;
-  const distance = Math.hypot(x,y);
-  const max = 38;
+  g.fillStyle = bark ? '#594735' : '#304c29';
+  g.fillRect(0,0,128,128);
 
-  if(distance > max) {
-    x *= max / distance;
-    y *= max / distance;
+  for(let i=0;i<3500;i++){
+
+    const x = rnd()*128;
+    const y = rnd()*128;
+
+    g.fillStyle = bark
+      ? `rgba(${40+rnd()*90},${30+rnd()*55},20,.4)`
+      : `rgba(${25+rnd()*65},${65+rnd()*75},${20+rnd()*35},.5)`;
+
+    g.fillRect(
+      x,y,
+      bark?1+rnd()*4:2+rnd()*5,
+      bark?8+rnd()*40:1+rnd()*3
+    );
   }
 
-  moveX = x / max;
-  moveY = -y / max;
-  stick.style.transform = `translate(${x}px,${y}px)`;
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+
+  return t;
 }
 
-joystick.addEventListener("pointerdown", e => {
-  joyId = e.pointerId;
-  joystick.setPointerCapture(e.pointerId);
-  joystickMove(e);
+const bark = new T.MeshStandardMaterial({
+  map:texture(true),
+  roughness:1
 });
 
-joystick.addEventListener("pointermove", e => {
-  if(e.pointerId === joyId) joystickMove(e);
+const leaf = new T.MeshStandardMaterial({
+  map:texture(false),
+  roughness:1
 });
 
-function resetJoystick(e) {
-  if(e.pointerId !== joyId) return;
-  joyId = null;
-  moveX = 0;
-  moveY = 0;
-  stick.style.transform = "translate(0,0)";
+const trunkGeo = new T.CylinderGeometry(
+  .13,.35,1,9
+);
+
+const crownGeo = new T.IcosahedronGeometry(
+  1,2
+);
+
+const trunks = new T.InstancedMesh(
+  trunkGeo,bark,320
+);
+
+const crowns = new T.InstancedMesh(
+  crownGeo,leaf,320*5
+);
+
+const dummy = new T.Object3D();
+const obstacles = [];
+
+for(let i=0;i<320;i++){
+
+  let x = (rnd()-.5)*300;
+  let z = (rnd()-.5)*300;
+
+  if(Math.hypot(x,z)<7)x+=12;
+
+  let y = height(x,z);
+  let h = 7+rnd()*9;
+
+  obstacles.push([x,z]);
+
+  dummy.position.set(x,y+h*.5,z);
+  dummy.scale.set(1,h,1);
+  dummy.rotation.set(0,rnd()*6,0);
+  dummy.updateMatrix();
+
+  trunks.setMatrixAt(i,dummy.matrix);
+
+  for(let j=0;j<5;j++){
+
+    dummy.position.set(
+      x+(rnd()-.5)*3,
+      y+h*(.62+j*.11),
+      z+(rnd()-.5)*3
+    );
+
+    dummy.scale.set(
+      2.5-j*.25,
+      2.2,
+      2.5-j*.25
+    );
+
+    dummy.rotation.set(
+      rnd(),rnd()*6,rnd()
+    );
+
+    dummy.updateMatrix();
+
+    crowns.setMatrixAt(
+      i*5+j,
+      dummy.matrix
+    );
+
+    crowns.setColorAt(
+      i*5+j,
+      new T.Color().setHSL(
+        .25+rnd()*.06,
+        .3,
+        .35+rnd()*.2
+      )
+    );
+  }
 }
 
-joystick.addEventListener("pointerup", resetJoystick);
-joystick.addEventListener("pointercancel", resetJoystick);
+scene.add(trunks,crowns);
 
-let cameraId = null;
-let lastX = 0;
-let lastY = 0;
+// Dreidimensionale Füchse
 
-canvas.addEventListener("pointerdown", e => {
-  if(cameraId !== null) return;
-  cameraId = e.pointerId;
-  lastX = e.clientX;
-  lastY = e.clientY;
-  canvas.setPointerCapture(e.pointerId);
-});
+const foxes = [];
 
-canvas.addEventListener("pointermove", e => {
-  if(e.pointerId !== cameraId) return;
+new GLTFLoader().load(
+  'https://cdn.jsdelivr.net/gh/KhronosGroup/glTF-Sample-Assets@main/Models/Fox/glTF-Binary/Fox.glb',
 
-  const sensitivity = binocular ? 0.002 : 0.005;
+  g=>{
 
-  player.angle += (e.clientX-lastX)*sensitivity;
-  player.pitch += (e.clientY-lastY)*0.6;
-  player.pitch = Math.max(-H/3,Math.min(H/3,player.pitch));
+    for(let i=0;i<3;i++){
 
-  lastX = e.clientX;
-  lastY = e.clientY;
-});
+      const model =
+        i===0 ? g.scene : g.scene.clone(true);
 
-function resetCamera(e) {
-  if(e.pointerId === cameraId) cameraId = null;
-}
+      model.scale.setScalar(.012);
 
-canvas.addEventListener("pointerup", resetCamera);
-canvas.addEventListener("pointercancel", resetCamera);
+      let x = 8+i*12;
+      let z = -20-i*10;
 
-function toggle(id, value) {
-  document.getElementById(id).classList.toggle("active",value);
-}
+      model.position.set(
+        x,height(x,z),z
+      );
 
-document.getElementById("sprint").onclick = () => {
-  sprint = !sprint;
-  if(sprint) crouch = false;
-  toggle("sprint",sprint);
-  toggle("crouch",crouch);
-};
+      scene.add(model);
 
-document.getElementById("crouch").onclick = () => {
-  crouch = !crouch;
-  if(crouch) sprint = false;
-  toggle("crouch",crouch);
-  toggle("sprint",sprint);
-};
+      const mixer =
+        i===0 ? new T.AnimationMixer(model) : null;
 
-document.getElementById("binocular").onclick = () => {
-  binocular = !binocular;
-  toggle("binocular",binocular);
-};
+      if(mixer && g.animations.length){
 
-document.getElementById("zoom").onclick = () => {
-  binocular = true;
-  zoom = zoom >= 6 ? 2 : zoom + 2;
-  toggle("binocular",true);
-  showMessage(zoom + "x Vergrößerung");
-};
-
-function showMessage(text) {
-  document.getElementById("message").textContent = text;
-}
-
-document.getElementById("mapButton").onclick = () => {
-  mapOpen = true;
-  document.getElementById("map").style.display = "block";
-};
-
-document.getElementById("closeMap").onclick = () => {
-  mapOpen = false;
-  document.getElementById("map").style.display = "none";
-};
-
-function project(x,z) {
-  let dx = x-player.x;
-  let dz = z-player.z;
-
-  let depth = dx*Math.sin(player.angle)
-            + dz*Math.cos(player.angle);
-
-  let side = dx*Math.cos(player.angle)
-           - dz*Math.sin(player.angle);
-
-  if(depth < 1 || depth > 350) return null;
-
-  let focal = W*0.65*(binocular ? zoom : 1);
-  let scale = focal/depth;
-
-  return {
-    x: W/2 + side*scale,
-    y: H*0.48 + player.pitch
-       + (crouch ? 0.9 : 1.7)*scale,
-    scale,
-    depth
-  };
-}
-
-document.getElementById("observe").onclick = () => {
-  let nearest = null;
-
-  for(const a of animals) {
-    let p = project(a.x,a.z);
-    if(p && Math.abs(p.x-W/2)<W*0.15) {
-      if(!nearest || p.depth<nearest.distance) {
-        nearest = {
-          animal:a,
-          distance:p.depth
-        };
+        mixer.clipAction(
+          g.animations.find(
+            a=>/walk/i.test(a.name)
+          ) || g.animations[0]
+        ).play();
       }
+
+      foxes.push({
+        model,
+        mixer,
+        dir:rnd()*6
+      });
     }
+  },
+
+  undefined,
+
+  ()=>{
+    $('status').textContent =
+      'Fuchsmodell konnte nicht geladen werden';
+  }
+);
+
+// Spieler
+
+let yaw=0;
+let pitch=0;
+let mx=0;
+let my=0;
+let joy=null;
+let look=null;
+let lx=0;
+let ly=0;
+
+let run=false;
+let low=false;
+let glass=false;
+let energy=100;
+
+camera.position.set(
+  0,height(0,0)+1.7,0
+);
+
+camera.rotation.order='YXZ';
+
+// Joystick
+
+const j=$('joy');
+
+function move(e){
+
+  const r=j.getBoundingClientRect();
+
+  let x=e.clientX-r.left-r.width/2;
+  let y=e.clientY-r.top-r.height/2;
+
+  let d=Math.hypot(x,y);
+
+  if(d>38){
+    x*=38/d;
+    y*=38/d;
   }
 
-  if(nearest) {
-    showMessage(
-      nearest.animal.type +
-      (nearest.animal.young ? " · Jungtier" : " · Adult") +
-      " · " + Math.round(nearest.distance) + " m"
-    );
-  } else {
-    showMessage("Kein Wild im Sichtfeld");
+  mx=x/38;
+  my=-y/38;
+
+  $('stick').style.transform=
+    `translate(${x}px,${y}px)`;
+}
+
+j.onpointerdown=e=>{
+
+  if(joy!==null)return;
+
+  joy=e.pointerId;
+  j.setPointerCapture(joy);
+
+  move(e);
+};
+
+j.onpointermove=e=>{
+
+  if(e.pointerId===joy)move(e);
+};
+
+j.onpointerup=
+j.onpointercancel=
+j.onlostpointercapture=e=>{
+
+  if(e.pointerId===joy){
+
+    joy=null;
+    mx=my=0;
+
+    $('stick').style.transform='none';
   }
 };
 
-function drawTree(t,p,light) {
-  let h = t.h*p.scale;
-  let width = h*0.38;
+// Kamerasteuerung
 
-  ctx.fillStyle = light > 0.4 ? "#514234" : "#1d211c";
-  ctx.fillRect(p.x-width*0.07,p.y-h,width*0.14,h);
+const cv=renderer.domElement;
 
-  ctx.fillStyle = light > 0.4
-    ? (t.type ? "#29482b" : "#3e5b32")
-    : "#10251c";
+cv.onpointerdown=e=>{
 
-  for(let i=0;i<4;i++) {
-    let y = p.y-h+i*h*0.17;
-    let w = width*(0.5+i*0.22);
+  if(look!==null)return;
 
-    ctx.beginPath();
-    ctx.moveTo(p.x,y);
-    ctx.lineTo(p.x-w/2,y+h*0.4);
-    ctx.lineTo(p.x+w/2,y+h*0.4);
-    ctx.closePath();
-    ctx.fill();
+  look=e.pointerId;
+  lx=e.clientX;
+  ly=e.clientY;
+
+  cv.setPointerCapture(look);
+};
+
+cv.onpointermove=e=>{
+
+  if(e.pointerId!==look)return;
+
+  let s=glass?.0015:.004;
+
+  yaw-=(e.clientX-lx)*s;
+
+  pitch=Math.max(
+    -1.25,
+    Math.min(
+      1.25,
+      pitch-(e.clientY-ly)*s
+    )
+  );
+
+  lx=e.clientX;
+  ly=e.clientY;
+};
+
+cv.onpointerup=
+cv.onpointercancel=
+cv.onlostpointercapture=e=>{
+
+  if(e.pointerId===look)look=null;
+};
+
+// Aktionsknöpfe
+
+function buttons(){
+
+  for(const [id,v] of [
+    ['run',run],
+    ['low',low],
+    ['glass',glass]
+  ]){
+
+    $(id).classList.toggle('on',v);
   }
 }
 
-function drawAnimal(a,p) {
-  let size = p.scale*(a.young ? 0.6 : 1);
-  let length = a.type === "Fuchs" ? 0.8 : 1.5;
-  let height = a.type === "Reh" ? 1 : 0.65;
+$('run').onclick=()=>{
 
-  ctx.fillStyle = a.type === "Wildschwein"
-    ? "#40362e"
-    : a.type === "Fuchs"
-    ? "#a35b32"
-    : "#886344";
+  run=!run;
+  low=false;
+  buttons();
+};
 
-  ctx.beginPath();
-  ctx.ellipse(
-    p.x,p.y-height*size,
-    length*size*0.5,
-    size*0.28,0,0,Math.PI*2
+$('low').onclick=()=>{
+
+  low=!low;
+  run=false;
+  buttons();
+};
+
+$('glass').onclick=()=>{
+
+  glass=!glass;
+  buttons();
+};
+
+$('watch').onclick=()=>{
+
+  let best=Infinity;
+
+  for(const f of foxes){
+
+    const v=f.model.position
+      .clone()
+      .project(camera);
+
+    if(
+      Math.abs(v.x)<.3 &&
+      Math.abs(v.y)<.5 &&
+      v.z<1 &&
+      v.z>-1
+    ){
+
+      best=Math.min(
+        best,
+        camera.position.distanceTo(
+          f.model.position
+        )
+      );
+    }
+  }
+
+  $('status').textContent=
+    Number.isFinite(best)
+      ? `Fuchs · ${Math.round(best)} m`
+      : 'Kein Fuchs im Sichtfeld';
+};
+
+addEventListener('resize',()=>{
+
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(
+    innerWidth,
+    innerHeight
   );
-  ctx.fill();
+});
 
-  ctx.beginPath();
-  ctx.arc(
-    p.x+length*size*0.5,
-    p.y-height*size-size*0.18,
-    size*0.2,0,Math.PI*2
+// Spielschleife
+
+let last=performance.now();
+
+function frame(now){
+
+  const dt=Math.min(
+    .05,
+    (now-last)/1000
   );
-  ctx.fill();
 
-  ctx.fillRect(p.x-size*0.35,p.y-height*size,size*0.09,height*size);
-  ctx.fillRect(p.x+size*0.35,p.y-height*size,size*0.09,height*size);
-}
+  last=now;
 
-function drawMap() {
-  const m = document.getElementById("mapCanvas");
-  const c = m.getContext("2d");
-  m.width = 300;
-  m.height = 200;
+  const moving=
+    Math.hypot(mx,my)>.05;
 
-  c.fillStyle = "#29462e";
-  c.fillRect(0,0,300,200);
+  if(run&&moving){
 
-  c.fillStyle = "#152d1b";
-  for(const t of trees) {
-    c.fillRect(
-      150+t.x/6,
-      100-t.z/8,2,2
+    energy=Math.max(
+      0,energy-dt*12
+    );
+
+    if(!energy){
+
+      run=false;
+      buttons();
+    }
+
+  }else{
+
+    energy=Math.min(
+      100,energy+dt*6
     );
   }
 
-  c.fillStyle = "white";
-  c.beginPath();
-  c.arc(150+player.x/6,100-player.z/8,4,0,Math.PI*2);
-  c.fill();
-}
+  const speed=
+    low?.8:run?5:2;
 
-let previous = performance.now();
-
-function frame(now) {
-  let dt = Math.min((now-previous)/1000,0.05);
-  previous = now;
-
-  let moving = Math.hypot(moveX,moveY)>0.05;
-  let speed = crouch ? 0.8 : sprint ? 5 : 2;
-
-  if(sprint && moving) {
-    player.stamina -= dt*12;
-    if(player.stamina<=0) {
-      player.stamina=0;
-      sprint=false;
-      toggle("sprint",false);
-    }
-  } else {
-    player.stamina=Math.min(100,player.stamina+dt*6);
-  }
-
-  if(!mapOpen) {
-    player.x += (
-      Math.sin(player.angle)*moveY +
-      Math.cos(player.angle)*moveX
+  let x=camera.position.x+
+    (
+      Math.cos(yaw)*mx-
+      Math.sin(yaw)*my
     )*speed*dt;
 
-    player.z += (
-      Math.cos(player.angle)*moveY -
-      Math.sin(player.angle)*moveX
+  let z=camera.position.z+
+    (
+      -Math.sin(yaw)*mx-
+      Math.cos(yaw)*my
     )*speed*dt;
+
+  // Baumkollisionen
+
+  if(!obstacles.some(
+    o=>Math.hypot(
+      x-o[0],
+      z-o[1]
+    )<.6
+  )){
+
+    camera.position.x=
+      Math.max(-145,Math.min(145,x));
+
+    camera.position.z=
+      Math.max(-145,Math.min(145,z));
   }
 
-  player.x=Math.max(-750,Math.min(750,player.x));
-  player.z=Math.max(-750,Math.min(750,player.z));
+  camera.position.y+=
+    (
+      height(
+        camera.position.x,
+        camera.position.z
+      )+
+      (low?.95:1.7)-
+      camera.position.y
+    )*Math.min(1,dt*10);
 
-  const date = new Date();
-  const hour = date.getHours()+date.getMinutes()/60;
-  const light = Math.max(
-    0.12,
-    Math.sin((hour-6)/12*Math.PI)
+  camera.rotation.set(
+    pitch,yaw,0,'YXZ'
   );
 
-  document.getElementById("clock").textContent =
-    date.toLocaleTimeString("de-DE",{
-      hour:"2-digit",minute:"2-digit"
-    });
+  camera.fov+=
+    (
+      (glass?18:70)-
+      camera.fov
+    )*Math.min(1,dt*10);
 
-  document.getElementById("energy").style.width =
-    player.stamina+"%";
+  camera.updateProjectionMatrix();
 
-  const directions = ["N","NO","O","SO","S","SW","W","NW"];
-  let heading = ((player.angle*180/Math.PI)%360+360)%360;
+  // Wildtierverhalten
 
-  document.getElementById("compass").textContent =
-    directions[Math.round(heading/45)%8] +
-    " · "+Math.round(heading)+"°";
+  for(const f of foxes){
 
-  const horizon = H*0.48+player.pitch;
+    const m=f.model;
 
-  let sky = ctx.createLinearGradient(0,0,0,H);
-  sky.addColorStop(0,`rgb(${Math.round(120*light)},${Math.round(170*light)},${Math.round(200*light)})`);
-  sky.addColorStop(1,`rgb(${Math.round(190*light)},${Math.round(200*light)},${Math.round(170*light)})`);
+    let d=m.position.distanceTo(
+      camera.position
+    );
 
-  ctx.fillStyle=sky;
-  ctx.fillRect(0,0,W,H);
+    if(d<25&&moving){
 
-  ctx.fillStyle=`rgb(${Math.round(80*light)},${Math.round(100*light)},${Math.round(48*light)})`;
-  ctx.fillRect(0,horizon,W,H-horizon);
-
-  let objects=[];
-
-  for(const t of trees) {
-    let p=project(t.x,t.z);
-    if(p && p.x>-W && p.x<W*2)
-      objects.push({object:t,p,type:"tree"});
-  }
-
-  for(const a of animals) {
-    let distance=Math.hypot(a.x-player.x,a.z-player.z);
-
-    if(moving && distance<(sprint?80:crouch?12:35)) {
-      a.direction=Math.atan2(a.x-player.x,a.z-player.z);
-      a.x+=Math.sin(a.direction)*5*dt;
-      a.z+=Math.cos(a.direction)*5*dt;
-    } else {
-      a.x+=Math.sin(a.direction)*0.15*dt;
-      a.z+=Math.cos(a.direction)*0.15*dt;
+      f.dir=Math.atan2(
+        m.position.x-camera.position.x,
+        m.position.z-camera.position.z
+      );
     }
 
-    a.x=Math.max(-780,Math.min(780,a.x));
-    a.z=Math.max(-780,Math.min(780,a.z));
+    m.position.x+=
+      Math.sin(f.dir)*dt*
+      (d<25&&moving?2:.25);
 
-    let p=project(a.x,a.z);
-    if(p) objects.push({object:a,p,type:"animal"});
+    m.position.z+=
+      Math.cos(f.dir)*dt*
+      (d<25&&moving?2:.25);
+
+    if(
+      Math.abs(m.position.x)>140 ||
+      Math.abs(m.position.z)>140
+    ){
+
+      f.dir+=Math.PI;
+    }
+
+    m.position.y=height(
+      m.position.x,
+      m.position.z
+    );
+
+    m.rotation.y=f.dir;
+
+    f.mixer?.update(dt);
   }
 
-  objects.sort((a,b)=>b.p.depth-a.p.depth);
+  $('info').textContent=
+    new Date().toLocaleTimeString(
+      'de-DE',
+      {
+        hour:'2-digit',
+        minute:'2-digit'
+      }
+    )+
+    ' · Ausdauer '+
+    Math.round(energy)+'%';
 
-  for(const o of objects) {
-    if(o.type==="tree") drawTree(o.object,o.p,light);
-    else drawAnimal(o.object,o.p);
-  }
-
-  if(binocular) {
-    ctx.fillStyle="#000000ee";
-    ctx.beginPath();
-    ctx.rect(0,0,W,H);
-    ctx.arc(W/2,H/2,Math.min(W,H)*0.44,0,Math.PI*2);
-    ctx.fill("evenodd");
-  }
-
-  if(mapOpen) drawMap();
+  renderer.render(scene,camera);
 
   requestAnimationFrame(frame);
 }
 
 requestAnimationFrame(frame);
+
 </script>
 </body>
 </html>
-
-
-
-
-
