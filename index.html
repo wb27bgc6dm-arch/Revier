@@ -1,11 +1,436 @@
-REVIER · Falkenforst
+ 
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>REVIER</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#18251d;color:#eee;font:15px system-ui}
+header,section{padding:10px}
+#view{height:60dvh;position:relative;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#view:after{content:'+';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:white;pointer-events:none}
+nav{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px}
+button{background:#405b43;color:white;border:1px solid #71846c;border-radius:10px;padding:12px;touch-action:none}
+small{color:#bdc8b7}
+</style>
+</head>
+<body>
+<header>
+<b>REVIER · Falkenforst</b><br>
+<small id="clock"></small>
+</header>
+<div id="view"></div>
+<nav>
+<button data-m="l">↶</button>
+<button data-m="f">↑</button>
+<button data-m="b">↓</button>
+<button data-m="r">↷</button>
+<button id="glass">Fernglas</button>
+<button id="obs">Beobachten</button>
+</nav>
+<section id="story"></section>
+<section id="book"></section>
+<section id="status"></section>
 
-↶
-↑
-↓
-↷
-Fernglas
-Beobachten
+<script type="module">
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+
+const key='revier-save-1';
+let s;
+try{s=JSON.parse(localStorage.getItem(key))}catch{}
+if(!s)s={x:0,z:0,a:0,seen:{},start:Date.now()};
+
+function save(){
+try{localStorage.setItem(key,JSON.stringify(s))}catch{}
+}
+
+let seed=1234;
+function r(){
+seed=seed*16807%2147483647;
+return seed/2147483647
+}
+
+const trees=Array.from({length:850},()=>({
+x:r()*500-250,
+z:r()*500-250,
+h:8+r()*12
+}));
+
+const animals=Array.from({length:40},(_,i)=>({
+id:i+1,
+x:i===0?2:r()*400-200,
+z:i===0?24:r()*400-200,
+k:i%3,
+birth:s.start-(i%5===0?100:800+i*15)*86400000
+}));
+
+function label(a){
+return ((Date.now()-a.birth)/86400000<365?
+['Kitz','Frischling','Kalb']:
+['Rehwild','Schwarzwild','Rotwild'])[a.k]+' #'+a.id
+}
+
+const view=document.querySelector('#view');
+const scene=new T.Scene();
+const camera=new T.PerspectiveCamera(65,1,.1,180);
+const renderer=new T.WebGLRenderer({antialias:true});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+view.append(renderer.domElement);
+renderer.outputColorSpace=T.SRGBColorSpace;
+scene.fog=new T.FogExp2(0x9ca99e,.014);
+
+const ambient=new T.HemisphereLight(0xc9d9ed,0x51402c,1.5);
+scene.add(ambient);
+
+const sun=new T.DirectionalLight(0xffdfad,2);
+sun.position.set(-40,65,30);
+scene.add(sun);
+
+function texture(kind){
+const c=document.createElement('canvas');
+c.width=c.height=256;
+const g=c.getContext('2d');
+
+const colors={
+soil:['#50432e','#796348','#393a25','#a28a59'],
+bark:['#514436','#30291f','#81705b','#65533e'],
+leaf:['#334b25','#52652e','#71803a','#25391e'],
+rock:['#77776c','#51584d','#929087','#626b53']
+}[kind];
+
+g.fillStyle=colors[0];
+g.fillRect(0,0,256,256);
+
+for(let i=0;i<14000;i++){
+g.fillStyle=colors[Math.floor(r()*colors.length)];
+g.globalAlpha=.25+r()*.65;
+let x=r()*256,y=r()*256;
+
+if(kind==='bark'){
+g.fillRect(x,y,1+r()*4,5+r()*40);
+}else{
+g.beginPath();
+g.ellipse(x,y,1+r()*4,1+r()*2,r()*6,0,7);
+g.fill()
+}
+}
+
+let t=new T.CanvasTexture(c);
+t.colorSpace=T.SRGBColorSpace;
+t.wrapS=t.wrapT=T.RepeatWrapping;
+t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+return t
+}
+
+const soil=texture('soil');
+const bark=texture('bark');
+const leaf=texture('leaf');
+const rock=texture('rock');
+
+soil.repeat.set(90,90);
+
+const mat=(map,color=0xffffff)=>
+new T.MeshStandardMaterial({map,color,roughness:1});
+
+const bm=mat(bark);
+const lm=mat(leaf);
+const rm=mat(rock);
+
+function height(x,z){
+return Math.sin(x*.035)*1.6+
+Math.sin(z*.045)*1.1+
+Math.sin((x+z)*.08)*.35
+}
+
+const ground=new T.PlaneGeometry(520,520,130,130);
+ground.rotateX(-Math.PI/2);
+
+let p=ground.attributes.position;
+
+for(let i=0;i<p.count;i++){
+p.setY(i,height(p.getX(i),p.getZ(i)))
+}
+
+ground.computeVertexNormals();
+scene.add(new T.Mesh(ground,mat(soil)));
+
+const dummy=new T.Object3D();
+
+function batch(geo,material,items){
+const mesh=new T.InstancedMesh(geo,material,items.length);
+
+items.forEach((v,i)=>{
+dummy.position.set(...v.p);
+dummy.scale.set(...v.s);
+dummy.rotation.set(...(v.r||[0,0,0]));
+dummy.updateMatrix();
+mesh.setMatrixAt(i,dummy.matrix);
+if(v.c)mesh.setColorAt(i,new T.Color(v.c))
+});
+
+scene.add(mesh);
+return mesh
+}
+
+let trunks=[],crowns=[],branches=[];
+let bushes=[],stones=[],grass=[];
+
+for(const t of trees){
+let y=height(t.x,t.z);
+let h=t.h,w=.25+h*.025;
+
+trunks.push({
+p:[t.x,y+h*.48,t.z],
+s:[w,h,w]
+});
+
+if(r()<.65){
+for(let j=0;j<7;j++){
+let q=j/7;
+crowns.push({
+p:[t.x,y+h*(.37+q*.55),t.z],
+s:[h*.22*(1-q*.8),h*.29,h*.22*(1-q*.8)],
+r:[0,r()*6,0],
+c:r()<.5?0x9ba888:0x71865f
+})
+}
+}else{
+for(let j=0;j<9;j++){
+let a=r()*6.28,d=r()*h*.18;
+branches.push({
+p:[t.x+Math.cos(a)*d,y+h*(.65+r()*.3),t.z+Math.sin(a)*d],
+s:[h*.19,h*.13,h*.18],
+r:[0,a,0],
+c:r()<.5?0xabb17b:0x82985e
+})
+}
+}
+}
+
+for(let i=0;i<1800;i++){
+let x=r()*240-120;
+let z=r()*240-120;
+let y=height(x,z);
+
+if(i<400){
+for(let j=0;j<3;j++){
+bushes.push({
+p:[x+r()-.5,y+.35+r()*.4,z+r()-.5],
+s:[.4+r()*.7,.4+r()*.6,.4+r()*.7],
+r:[0,r()*6,0]
+})
+}
+}else if(i<650){
+let k=.15+r()*.6;
+stones.push({
+p:[x,y+k*.2,z],
+s:[k,k*.6,k*.8],
+r:[r(),r()*6,r()]
+})
+}else{
+grass.push({
+p:[x,y+.2,z],
+s:[.4,.4+r()*.5,.4],
+r:[0,r()*6,0]
+})
+}
+}
+
+batch(new T.CylinderGeometry(.55,1,1,7),bm,trunks);
+batch(new T.ConeGeometry(1,1,9),lm,crowns);
+batch(new T.IcosahedronGeometry(1,1),lm,branches);
+batch(new T.IcosahedronGeometry(1,1),lm,bushes);
+batch(new T.DodecahedronGeometry(1),rm,stones);
+
+const gg=new T.BufferGeometry();
+
+gg.setAttribute('position',new T.Float32BufferAttribute([
+-.3,0,0,.1,0,0,-.2,1,0,
+0,0,-.3,0,0,.1,0,1,-.2,
+-.1,0,-.1,.2,0,.2,.4,.8,.2
+],3));
+
+gg.computeVertexNormals();
+
+batch(gg,new T.MeshStandardMaterial({
+color:0x687a36,
+side:T.DoubleSide
+}),grass);
+
+const animalMat=new T.MeshStandardMaterial({
+color:0x98734c
+});
+
+for(const a of animals){
+let group=new T.Group();
+
+function part(x,y,z,sx,sy,sz){
+let m=new T.Mesh(
+new T.SphereGeometry(1,8,6),animalMat
+);
+m.position.set(x,y,z);
+m.scale.set(sx,sy,sz);
+group.add(m)
+}
+
+part(0,.7,0,.65,.32,.25);
+part(.48,1,0,.22,.35,.17);
+part(.65,1.23,0,.25,.16,.15);
+
+for(let x of [-.4,.4]){
+for(let z of [-.16,.16]){
+part(x,.32,z,.07,.35,.07)
+}
+}
+
+group.position.set(a.x,height(a.x,a.z),a.z);
+
+if((Date.now()-a.birth)/86400000<365){
+group.scale.setScalar(.7)
+}
+
+scene.add(group)
+}
+
+let held='',zoom=false,last=performance.now();
+
+function ui(){
+document.querySelector('#clock').textContent=
+new Date().toLocaleString('de-DE')+' · Version 0.2';
+
+let n=Object.keys(s.seen).length;
+
+document.querySelector('#story').textContent=
+n>=5?
+'Kapitel 2: Der erste Revierbericht ist fertig.':
+'Kapitel 1: Das Erbe. Dokumentiere fünf Tiere für Förster Brenner ('+n+'/5).';
+
+document.querySelector('#book').textContent=
+'Wildbuch: '+(Object.values(s.seen).join(' · ')||'Noch keine Sichtungen');
+
+let h=new Date().getHours();
+let night=h<7||h>=18;
+
+scene.background=new T.Color(night?0x344354:0xa7bbc5);
+scene.fog.color.copy(scene.background);
+ambient.intensity=night?.65:1.5;
+sun.intensity=night?.25:2
+}
+
+function draw(t){
+let dt=Math.min(.05,(t-last)/1000);
+last=t;
+
+if(held==='l')s.a-=dt*1.4;
+if(held==='r')s.a+=dt*1.4;
+
+if(held==='f'||held==='b'){
+let v=dt*3*(held==='f'?1:-1);
+
+s.x=T.MathUtils.clamp(
+s.x+Math.sin(s.a)*v,-240,240
+);
+
+s.z=T.MathUtils.clamp(
+s.z+Math.cos(s.a)*v,-240,240
+)
+}
+
+camera.position.set(
+s.x,height(s.x,s.z)+1.65,s.z
+);
+
+camera.lookAt(
+s.x+Math.sin(s.a),
+camera.position.y,
+s.z+Math.cos(s.a)
+);
+
+camera.fov=zoom?28:65;
+camera.updateProjectionMatrix();
+
+renderer.render(scene,camera);
+requestAnimationFrame(draw)
+}
+
+function resize(){
+renderer.setSize(view.clientWidth,view.clientHeight);
+camera.aspect=view.clientWidth/view.clientHeight;
+camera.updateProjectionMatrix()
+}
+
+window.addEventListener('resize',resize);
+resize();
+
+document.querySelectorAll('[data-m]').forEach(b=>{
+b.onpointerdown=e=>{
+held=b.dataset.m;
+b.setPointerCapture(e.pointerId)
+};
+
+b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{
+held='';
+save()
+}
+});
+
+let drag;
+
+view.onpointerdown=e=>{
+drag=e.clientX;
+view.setPointerCapture(e.pointerId)
+};
+
+view.onpointermove=e=>{
+if(drag!=null){
+s.a-=(e.clientX-drag)*.009;
+drag=e.clientX
+}
+};
+
+view.onpointerup=view.onpointercancel=()=>{
+drag=null;
+save()
+};
+
+document.querySelector('#glass').onclick=()=>{
+zoom=!zoom
+};
+
+document.querySelector('#obs').onclick=()=>{
+let a=animals.map(o=>{
+let x=o.x-s.x,z=o.z-s.z;
+return{
+o,
+d:x*Math.sin(s.a)+z*Math.cos(s.a),
+side:x*Math.cos(s.a)-z*Math.sin(s.a)
+}
+}).filter(v=>
+v.d>1&&v.d<100&&
+Math.abs(v.side/v.d)<(zoom?.12:.28)
+).sort((a,b)=>a.d-b.d)[0];
+
+if(a){
+s.seen[a.o.id]=label(a.o);
+save();
+ui()
+}else{
+alert('Kein Wild im Sichtbereich')
+}
+};
+
+ui();
+setInterval(ui,1000);
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
+
 
 
 
